@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>兔兔找家｜兔兔送養資訊彙整看板</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #FFFDF9; /* 奶油白 */
+      color: #4A3F35;
+    }
+    .bg-oat { background-color: #F5EFE6; } /* 燕麥白 */
+    .bg-apricot { background-color: #F2A07B; } /* 杏桃色 */
+    .text-apricot { color: #E0825B; }
+    .border-apricot { border-color: #F2A07B; }
+    .hover-apricot:hover { background-color: #E89069; }
+    .card-shadow {
+      box-shadow: 0 8px 24px rgba(74, 63, 53, 0.05);
+    }
+    .pill-active {
+      background-color: #F2A07B;
+      color: #FFFFFF;
+      border-color: #F2A07B;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-[#FFFDF9]/90 backdrop-blur-md border-b border-[#EFE6DA]">
+    <div class="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <!-- 這裡直接讀取同資料夾的 logo.jpg -->
+        <div class="w-11 h-11 rounded-2xl bg-oat flex items-center justify-center overflow-hidden shadow-sm border border-[#EFE6DA] shrink-0">
+          <img src="logo.JPEG" alt="兔兔圖案" class="w-full h-full object-cover rounded-xl">
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-[#4A3F35] leading-tight">兔兔找家</h1>
+          <p class="text-xs text-[#8C7A6B]">集中曝光・跳回原貼文聯繫</p>
+        </div>
+      </div>
+
+      <a id="submitBtn" href="#" target="_blank"
+         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-apricot hover-apricot text-white text-sm font-medium transition shadow-sm shrink-0">
+        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+        <span>我要刊登</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="max-w-4xl mx-auto px-4 pt-6">
+
+    <!-- 溫暖介紹小卡 -->
+    <section class="bg-oat rounded-3xl p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="inline-flex items-center gap-1.5 text-xs font-medium text-apricot bg-[#FFFDF9] px-3 py-1 rounded-full">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>同意制收錄・不存個資</span>
+        </div>
+        <h2 class="text-lg font-bold text-[#4A3F35]">不想在各社團滑到漏文？這裡一次看！</h2>
+        <p class="text-sm text-[#6E5F52] leading-relaxed">
+          彙整 FB、Threads 等社群中「確認仍在等家」的兔兔送養連結，點選卡片即可跳回原貼文私訊送養人。
+        </p>
+      </div>
+      <div class="shrink-0 bg-[#FFFDF9] rounded-2xl px-4 py-3 text-center border border-[#EAE0D2]">
+        <div class="text-xs text-[#8C7A6B]">目前等家</div>
+        <div id="petCount" class="text-2xl font-bold text-apricot">0</div>
+        <div class="text-[11px] text-[#8C7A6B]">隻兔兔</div>
+      </div>
+    </section>
+
+    <!-- 篩選列 -->
+    <section class="mb-6 space-y-3">
+      <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="cityFilters">
+        <span class="text-xs text-[#8C7A6B] shrink-0 flex items-center gap-1 mr-1">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>地區
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap" id="neuterFilters">
+        <span class="text-xs text-[#8C7A6B] shrink-0 flex items-center gap-1 mr-1">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>狀態
+        </span>
+        <button data-neuter="全部" class="neuter-btn pill-active px-3.5 py-1.5 rounded-full text-xs font-medium border border-[#E6DCD0] bg-white text-[#6E5F52] transition">全部</button>
+        <button data-neuter="已結紮" class="neuter-btn px-3.5 py-1.5 rounded-full text-xs font-medium border border-[#E6DCD0] bg-white text-[#6E5F52] transition">已結紮</button>
+        <button data-neuter="未結紮" class="neuter-btn px-3.5 py-1.5 rounded-full text-xs font-medium border border-[#E6DCD0] bg-white text-[#6E5F52] transition">未結紮</button>
+      </div>
+    </section>
+
+    <!-- 卡片列表 -->
+    <section id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+
+    <!-- 無資料提示 -->
+    <div id="emptyState" class="hidden text-center py-14 bg-oat/60 rounded-3xl mt-4">
+      <div class="text-4xl mb-2">🥕</div>
+      <p class="font-medium text-[#4A3F35]">這個條件下目前沒有等家的兔兔</p>
+      <p class="text-xs text-[#8C7A6B] mt-1">可以切換其他地區試試看，或點右上角刊登喔！</p>
+    </div>
+
+    <!-- 頁尾提醒 -->
+    <footer class="mt-10 pt-6 border-t border-[#EFE6DA] text-center space-y-2 text-xs text-[#8C7A6B]">
+      <p class="flex items-center justify-center gap-1.5">
+        <i data-lucide="heart" class="w-3.5 h-3.5 text-apricot"></i>
+        兔兔需要冷氣溫控、提摩西牧草與特寵專科醫院，認養前請先評估環境與預算。
+      </p>
+      <p>本看板僅供資訊彙整導流，無任何收費與販售行為。</p>
+    </footer>
+  </main>
+
+  <script>
+    const CONFIG = {
+      SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/1I3QgIOWrDgXJ8lxUjaH8mBchCsgCKkeuM1R-M-JkUJQ/edit?resourcekey=&gid=823394799#gid=823394799",
+      SUBMIT_FORM_URL: "https://docs.google.com/forms/d/e/1FAIpQLSfp21RGgimADgGj3bZhpKiBHhTP97rmh05Qp1QDM46HWZNr6A/viewform",
+      REPORT_FORM_URL: "https://forms.google.com/"
+    };
+
+    const DEMO_DATA = [
+      {
+        postUrl: "https://www.threads.net/",
+        city: "台中市",
+        name: "麻糬（垂耳兔）",
+        genderNeuter: "女生・已結紮",
+        note: "親人愛摸頭，目前吃提摩西二割，有點怕吹風機，希望新家夏天能開冷氣。",
+        photoUrl: "",
+        status: "顯示中"
+      },
+      {
+        postUrl: "https://www.facebook.com/",
+        city: "台北市",
+        name: "芋頭（獅子兔）",
+        genderNeuter: "男生・已結紮",
+        note: "毛量蓬鬆個性淡定，會用便盆，偶爾會小咬電線需做好防護。",
+        photoUrl: "",
+        status: "顯示中"
+      },
+      {
+        postUrl: "https://www.threads.net/",
+        city: "新北市",
+        name: "焦糖（道奇兔）",
+        genderNeuter: "女生・未結紮",
+        note: "約 8 個月大，活潑好奇心重，附贈原本使用的草架與水瓶。",
+        photoUrl: "",
+        status: "顯示中"
+      },
+      {
+        postUrl: "https://www.facebook.com/",
+        city: "高雄市",
+        name: "湯圓（侏儒兔）",
+        genderNeuter: "男生・已結紮",
+        note: "健康檢查剛做完，牙齒狀況良好，非常貪吃蘋果乾，需先提供環境照。",
+        photoUrl: "",
+        status: "顯示中"
+      }
+    ];
+
+    let allRabbits = [];
+    let selectedCity = "全部";
+    let selectedNeuter = "全部";
+
+    document.getElementById("submitBtn").href = CONFIG.SUBMIT_FORM_URL;
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cell = "", inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (ch === '"' && inQuotes && next === '"') { cell += '"'; i++; }
+        else if (ch === '"') { inQuotes = !inQuotes; }
+        else if (ch === ',' && !inQuotes) { row.push(cell.trim()); cell = ""; }
+        else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+          if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+          row = []; cell = "";
+          if (ch === '\r' && next === '\n') i++;
+        } else { cell += ch; }
+      }
+      if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+      return rows;
+    }
+
+    async function loadData() {
+      if (!CONFIG.SHEET_CSV_URL) {
+        allRabbits = DEMO_DATA;
+        initFilters();
+        renderCards();
+        return;
+      }
+
+      try {
+        const res = await fetch(CONFIG.SHEET_CSV_URL);
+        const csvText = await res.text();
+        const rows = parseCSV(csvText);
+        allRabbits = rows.slice(1)
+          .filter(r => (r[9] || "").trim() === "顯示中")
+          .map(r => ({
+            postUrl: r[1] || "#",
+            city: r[3] || "其他縣市",
+            name: r[4] || "等家兔兔",
+            genderNeuter: r[5] || "詳見原貼文",
+            note: r[6] || "",
+            photoUrl: r[7] || "",
+            status: r[9]
+          }));
+      } catch (err) {
+        console.error("讀取試算表失敗，改用示範資料", err);
+        allRabbits = DEMO_DATA;
+      }
+      initFilters();
+      renderCards();
+    }
+
+    function initFilters() {
+      const cities = ["全部", ...new Set(allRabbits.map(r => r.city))];
+      const cityContainer = document.getElementById("cityFilters");
+      cityContainer.innerHTML = `
+        <span class="text-xs text-[#8C7A6B] shrink-0 flex items-center gap-1 mr-1">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>地區
+        </span>
+      ` + cities.map(c => `
+        <button data-city="${c}"
+          class="city-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium border border-[#E6DCD0] bg-white text-[#6E5F52] transition ${c === selectedCity ? 'pill-active' : ''}">
+          ${c}
+        </button>
+      `).join("");
+
+      document.querySelectorAll(".city-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedCity = btn.dataset.city;
+          document.querySelectorAll(".city-btn").forEach(b => b.classList.remove("pill-active"));
+          btn.classList.add("pill-active");
+          renderCards();
+        });
+      });
+
+      document.querySelectorAll(".neuter-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedNeuter = btn.dataset.neuter;
+          document.querySelectorAll(".neuter-btn").forEach(b => b.classList.remove("pill-active"));
+          btn.classList.add("pill-active");
+          renderCards();
+        });
+      });
+    }
+
+    function renderCards() {
+      const grid = document.getElementById("cardsGrid");
+      const empty = document.getElementById("emptyState");
+
+      const filtered = allRabbits.filter(r => {
+        const matchCity = selectedCity === "全部" || r.city === selectedCity;
+        const matchNeuter = selectedNeuter === "全部" || r.genderNeuter.includes(selectedNeuter);
+        return matchCity && matchNeuter;
+      });
+
+      document.getElementById("petCount").textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = "";
+        empty.classList.remove("hidden");
+        lucide.createIcons();
+        return;
+      }
+
+      empty.classList.add("hidden");
+      grid.innerHTML = filtered.map(r => `
+        <article class="bg-white rounded-3xl p-5 card-shadow border border-[#F2E9DE] flex flex-col justify-between transition hover:-translate-y-0.5">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div class="flex items-center gap-3">
+                ${r.photoUrl
+                  ? `<img src="${r.photoUrl}" alt="${r.name}" class="w-12 h-12 rounded-2xl object-cover bg-oat shrink-0" />`
+                  : `<div class="w-12 h-12 rounded-2xl bg-oat flex items-center justify-center text-2xl shrink-0">🐇</div>`
+                }
+                <div>
+                  <h3 class="font-bold text-base text-[#4A3F35] leading-snug">${r.name}</h3>
+                  <div class="inline-flex items-center gap-1 text-xs text-[#8C7A6B] mt-0.5">
+                    <i data-lucide="map-pin" class="w-3 h-3 text-apricot"></i>
+                    <span>${r.city}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 mb-3">
+              <span class="px-2.5 py-1 rounded-full bg-oat text-[#6E5F52] text-[11px] font-medium">
+                ${r.genderNeuter}
+              </span>
+            </div>
+
+            <p class="text-sm text-[#6E5F52] leading-relaxed mb-4">
+              ${r.note}
+            </p>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-[#F5EFE6]">
+            <a href="${r.postUrl}" target="_blank" rel="noopener noreferrer"
+               class="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-apricot hover-apricot text-white text-sm font-medium transition">
+              <span>前往原貼文聯繫</span>
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            </a>
+            <div class="text-center">
+              <a href="${CONFIG.REPORT_FORM_URL}" target="_blank"
+                 class="text-[11px] text-[#A89888] hover:text-apricot transition underline underline-offset-2">
+                已找到家？點此回報下架
+              </a>
+            </div>
+          </div>
+        </article>
+      `).join("");
+
+      lucide.createIcons();
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
