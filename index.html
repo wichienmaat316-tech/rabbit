@@ -34,7 +34,6 @@
   <header class="sticky top-0 z-30 bg-[#FFFDF9]/90 backdrop-blur-md border-b border-[#EFE6DA]">
     <div class="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5">
-        <!-- 這裡直接讀取同資料夾的 logo.jpg -->
         <div class="w-11 h-11 rounded-2xl bg-oat flex items-center justify-center overflow-hidden shadow-sm border border-[#EFE6DA] shrink-0">
           <img src="logo.JPEG" alt="兔兔圖案" class="w-full h-full object-cover rounded-xl">
         </div>
@@ -114,8 +113,8 @@
 
   <script>
     const CONFIG = {
-      SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/1I3QgIOWrDgXJ8lxUjaH8mBchCsgCKkeuM1R-M-JkUJQ/edit?resourcekey=&gid=823394799#gid=823394799",
-      SUBMIT_FORM_URL: "https://docs.google.com/forms/d/e/1FAIpQLSfp21RGgimADgGj3bZhpKiBHhTP97rmh05Qp1QDM46HWZNr6A/viewform",
+      SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/1I3QgIOWrDgXJ8lxUjaH8mBchCsgCKkeuM1R-M-JkUJQ/export?format=csv&gid=823394799",
+      SUBMIT_FORM_URL: "https://docs.google.com/forms/d/e/1FAIpQLSfp21RGgimADgGj3bZhpKiBHhTP97rmh05Qp1QDM46HWZNr6A/viewform?usp=header",
       REPORT_FORM_URL: "https://forms.google.com/"
     };
 
@@ -123,6 +122,7 @@
       {
         postUrl: "https://www.threads.net/",
         city: "台中市",
+        age: "約 1 歲",
         name: "麻糬（垂耳兔）",
         genderNeuter: "女生・已結紮",
         note: "親人愛摸頭，目前吃提摩西二割，有點怕吹風機，希望新家夏天能開冷氣。",
@@ -132,27 +132,10 @@
       {
         postUrl: "https://www.facebook.com/",
         city: "台北市",
+        age: "約 2 歲",
         name: "芋頭（獅子兔）",
         genderNeuter: "男生・已結紮",
         note: "毛量蓬鬆個性淡定，會用便盆，偶爾會小咬電線需做好防護。",
-        photoUrl: "",
-        status: "顯示中"
-      },
-      {
-        postUrl: "https://www.threads.net/",
-        city: "新北市",
-        name: "焦糖（道奇兔）",
-        genderNeuter: "女生・未結紮",
-        note: "約 8 個月大，活潑好奇心重，附贈原本使用的草架與水瓶。",
-        photoUrl: "",
-        status: "顯示中"
-      },
-      {
-        postUrl: "https://www.facebook.com/",
-        city: "高雄市",
-        name: "湯圓（侏儒兔）",
-        genderNeuter: "男生・已結紮",
-        note: "健康檢查剛做完，牙齒狀況良好，非常貪吃蘋果乾，需先提供環境照。",
         photoUrl: "",
         status: "顯示中"
       }
@@ -192,13 +175,19 @@
 
       try {
         const res = await fetch(CONFIG.SHEET_CSV_URL);
+        if (!res.ok) throw new Error("HTTP error " + res.status);
         const csvText = await res.text();
         const rows = parseCSV(csvText);
+
+        // 欄位已對齊你的實際試算表：
+        // A(0):時間戳記 B(1):原貼文連結 C(2):所在縣市 D(3):兔兔年紀 E(4):兔兔暱稱或簡稱
+        // F(5):性別與結紮狀態 G(6):一句話亮點／注意事項 H(7):照片網址（選填） I(8):確認勾選 J(9):顯示狀態
         allRabbits = rows.slice(1)
           .filter(r => (r[9] || "").trim() === "顯示中")
           .map(r => ({
             postUrl: r[1] || "#",
-            city: r[3] || "其他縣市",
+            city: r[2] || "其他縣市",
+            age: r[3] || "",
             name: r[4] || "等家兔兔",
             genderNeuter: r[5] || "詳見原貼文",
             note: r[6] || "",
@@ -289,6 +278,11 @@
               <span class="px-2.5 py-1 rounded-full bg-oat text-[#6E5F52] text-[11px] font-medium">
                 ${r.genderNeuter}
               </span>
+              ${r.age ? `
+                <span class="px-2.5 py-1 rounded-full bg-[#FFF6EE] text-[#B86A45] text-[11px] font-medium border border-[#F2E0D0]">
+                  ${r.age}
+                </span>
+              ` : ""}
             </div>
 
             <p class="text-sm text-[#6E5F52] leading-relaxed mb-4">
