@@ -26,6 +26,8 @@
       color: #FFFFFF;
       border-color: #F2A07B;
     }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
 <body class="min-h-screen pb-16">
@@ -43,7 +45,7 @@
         </div>
       </div>
 
-      <a id="submitBtn" href="#" target="_blank"
+      <a id="submitBtn" href="#" target="_blank" rel="noopener noreferrer"
          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-apricot hover-apricot text-white text-sm font-medium transition shadow-sm shrink-0">
         <i data-lucide="plus-circle" class="w-4 h-4"></i>
         <span>我要刊登</span>
@@ -75,7 +77,7 @@
 
     <!-- 篩選列 -->
     <section class="mb-6 space-y-3">
-      <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="cityFilters">
+      <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="regionFilters">
         <span class="text-xs text-[#8C7A6B] shrink-0 flex items-center gap-1 mr-1">
           <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>地區
         </span>
@@ -118,10 +120,34 @@
       REPORT_FORM_URL: "https://forms.google.com/"
     };
 
+    const REGION_GROUPS = [
+      { label: "北北基", cities: ["台北市", "臺北市", "台北", "臺北", "新北市", "新北", "基隆市", "基隆"] },
+      { label: "桃竹苗", cities: ["桃園市", "桃園", "新竹市", "新竹", "新竹縣", "苗栗縣", "苗栗"] },
+      { label: "中彰投", cities: ["台中市", "臺中市", "台中", "臺中", "彰化縣", "彰化", "南投縣", "南投"] },
+      { label: "雲嘉南", cities: ["雲林縣", "雲林", "嘉義市", "嘉義", "嘉義縣", "台南市", "臺南市", "台南", "臺南"] },
+      { label: "高屏", cities: ["高雄市", "高雄", "屏東縣", "屏東"] },
+      { label: "宜花東", cities: ["宜蘭縣", "宜蘭", "花蓮縣", "花蓮", "台東縣", "臺東縣", "台東", "臺東"] },
+      { label: "離島地區", cities: ["澎湖縣", "澎湖", "金門縣", "金門", "連江縣", "連江", "馬祖", "綠島", "蘭嶼", "小琉球", "離島", "離島地區"] }
+    ];
+
+    const REGION_TABS = ["全部", ...REGION_GROUPS.map(g => g.label)];
+
+    function getRegion(rawCity) {
+      const cleaned = (rawCity || "").trim();
+      if (!cleaned) return "離島地區";
+      for (const group of REGION_GROUPS) {
+        if (group.cities.some(c => cleaned.includes(c))) {
+          return group.label;
+        }
+      }
+      return "離島地區";
+    }
+
     const DEMO_DATA = [
       {
         postUrl: "https://www.threads.net/",
         city: "台中市",
+        region: "中彰投",
         age: "約 1 歲",
         name: "麻糬（垂耳兔）",
         genderNeuter: "女生・已結紮",
@@ -132,6 +158,7 @@
       {
         postUrl: "https://www.facebook.com/",
         city: "台北市",
+        region: "北北基",
         age: "約 2 歲",
         name: "芋頭（獅子兔）",
         genderNeuter: "男生・已結紮",
@@ -142,7 +169,7 @@
     ];
 
     let allRabbits = [];
-    let selectedCity = "全部";
+    let selectedRegion = "全部";
     let selectedNeuter = "全部";
 
     document.getElementById("submitBtn").href = CONFIG.SUBMIT_FORM_URL;
@@ -165,6 +192,15 @@
       return rows;
     }
 
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     async function loadData() {
       if (!CONFIG.SHEET_CSV_URL) {
         allRabbits = DEMO_DATA;
@@ -174,26 +210,32 @@
       }
 
       try {
-        const res = await fetch(CONFIG.SHEET_CSV_URL);
+        const sep = CONFIG.SHEET_CSV_URL.includes("?") ? "&" : "?";
+        const res = await fetch(`${CONFIG.SHEET_CSV_URL}${sep}t=${Date.now()}`);
         if (!res.ok) throw new Error("HTTP error " + res.status);
         const csvText = await res.text();
         const rows = parseCSV(csvText);
 
-        // 欄位已對齊你的實際試算表：
+        // 欄位對應：
         // A(0):時間戳記 B(1):原貼文連結 C(2):所在縣市 D(3):兔兔年紀 E(4):兔兔暱稱或簡稱
         // F(5):性別與結紮狀態 G(6):一句話亮點／注意事項 H(7):照片網址（選填） I(8):確認勾選 J(9):顯示狀態
         allRabbits = rows.slice(1)
           .filter(r => (r[9] || "").trim() === "顯示中")
-          .map(r => ({
-            postUrl: r[1] || "#",
-            city: r[2] || "其他縣市",
-            age: r[3] || "",
-            name: r[4] || "等家兔兔",
-            genderNeuter: r[5] || "詳見原貼文",
-            note: r[6] || "",
-            photoUrl: r[7] || "",
-            status: r[9]
-          }));
+          .filter(r => (r[1] || "").trim() || (r[4] || "").trim())
+          .map(r => {
+            const rawCity = (r[2] || "").trim();
+            return {
+              postUrl: (r[1] || "#").trim(),
+              city: rawCity,
+              region: getRegion(rawCity),
+              age: (r[3] || "").trim(),
+              name: (r[4] || "").trim() || "未命名兔兔",
+              genderNeuter: (r[5] || "").trim() || "詳見原貼文",
+              note: (r[6] || "").trim(),
+              photoUrl: (r[7] || "").trim(),
+              status: (r[9] || "").trim()
+            };
+          });
       } catch (err) {
         console.error("讀取試算表失敗，改用示範資料", err);
         allRabbits = DEMO_DATA;
@@ -203,23 +245,22 @@
     }
 
     function initFilters() {
-      const cities = ["全部", ...new Set(allRabbits.map(r => r.city))];
-      const cityContainer = document.getElementById("cityFilters");
-      cityContainer.innerHTML = `
+      const regionContainer = document.getElementById("regionFilters");
+      regionContainer.innerHTML = `
         <span class="text-xs text-[#8C7A6B] shrink-0 flex items-center gap-1 mr-1">
           <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>地區
         </span>
-      ` + cities.map(c => `
-        <button data-city="${c}"
-          class="city-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium border border-[#E6DCD0] bg-white text-[#6E5F52] transition ${c === selectedCity ? 'pill-active' : ''}">
-          ${c}
+      ` + REGION_TABS.map(reg => `
+        <button data-region="${reg}"
+          class="region-btn shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium border border-[#E6DCD0] bg-white text-[#6E5F52] transition ${reg === selectedRegion ? 'pill-active' : ''}">
+          ${reg}
         </button>
       `).join("");
 
-      document.querySelectorAll(".city-btn").forEach(btn => {
+      document.querySelectorAll(".region-btn").forEach(btn => {
         btn.addEventListener("click", () => {
-          selectedCity = btn.dataset.city;
-          document.querySelectorAll(".city-btn").forEach(b => b.classList.remove("pill-active"));
+          selectedRegion = btn.dataset.region;
+          document.querySelectorAll(".region-btn").forEach(b => b.classList.remove("pill-active"));
           btn.classList.add("pill-active");
           renderCards();
         });
@@ -240,9 +281,9 @@
       const empty = document.getElementById("emptyState");
 
       const filtered = allRabbits.filter(r => {
-        const matchCity = selectedCity === "全部" || r.city === selectedCity;
+        const matchRegion = selectedRegion === "全部" || r.region === selectedRegion;
         const matchNeuter = selectedNeuter === "全部" || r.genderNeuter.includes(selectedNeuter);
-        return matchCity && matchNeuter;
+        return matchRegion && matchNeuter;
       });
 
       document.getElementById("petCount").textContent = filtered.length;
@@ -255,56 +296,59 @@
       }
 
       empty.classList.add("hidden");
-      grid.innerHTML = filtered.map(r => `
-        <article class="bg-white rounded-3xl p-5 card-shadow border border-[#F2E9DE] flex flex-col justify-between transition hover:-translate-y-0.5">
-          <div>
-            <div class="flex items-start justify-between gap-2 mb-3">
-              <div class="flex items-center gap-3">
-                ${r.photoUrl
-                  ? `<img src="${r.photoUrl}" alt="${r.name}" class="w-12 h-12 rounded-2xl object-cover bg-oat shrink-0" />`
-                  : `<div class="w-12 h-12 rounded-2xl bg-oat flex items-center justify-center text-2xl shrink-0">🐇</div>`
-                }
-                <div>
-                  <h3 class="font-bold text-base text-[#4A3F35] leading-snug">${r.name}</h3>
-                  <div class="inline-flex items-center gap-1 text-xs text-[#8C7A6B] mt-0.5">
-                    <i data-lucide="map-pin" class="w-3 h-3 text-apricot"></i>
-                    <span>${r.city}</span>
+      grid.innerHTML = filtered.map(r => {
+        const locationText = r.city ? `${escapeHtml(r.region)}・${escapeHtml(r.city)}` : escapeHtml(r.region);
+        return `
+          <article class="bg-white rounded-3xl p-5 card-shadow border border-[#F2E9DE] flex flex-col justify-between transition hover:-translate-y-0.5">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div class="flex items-center gap-3">
+                  ${r.photoUrl
+                    ? `<img src="${escapeHtml(r.photoUrl)}" alt="${escapeHtml(r.name)}" class="w-12 h-12 rounded-2xl object-cover bg-oat shrink-0" onerror="this.outerHTML='<div class=\\'w-12 h-12 rounded-2xl bg-oat flex items-center justify-center text-2xl shrink-0\\'>🐇</div>'" />`
+                    : `<div class="w-12 h-12 rounded-2xl bg-oat flex items-center justify-center text-2xl shrink-0">🐇</div>`
+                  }
+                  <div>
+                    <h3 class="font-bold text-base text-[#4A3F35] leading-snug">${escapeHtml(r.name)}</h3>
+                    <div class="inline-flex items-center gap-1 text-xs text-[#8C7A6B] mt-0.5">
+                      <i data-lucide="map-pin" class="w-3 h-3 text-apricot"></i>
+                      <span>${locationText}</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <div class="flex flex-wrap gap-1.5 mb-3">
-              <span class="px-2.5 py-1 rounded-full bg-oat text-[#6E5F52] text-[11px] font-medium">
-                ${r.genderNeuter}
-              </span>
-              ${r.age ? `
-                <span class="px-2.5 py-1 rounded-full bg-[#FFF6EE] text-[#B86A45] text-[11px] font-medium border border-[#F2E0D0]">
-                  ${r.age}
+              <div class="flex flex-wrap gap-1.5 mb-3">
+                <span class="px-2.5 py-1 rounded-full bg-oat text-[#6E5F52] text-[11px] font-medium">
+                  ${escapeHtml(r.genderNeuter)}
                 </span>
-              ` : ""}
+                ${r.age ? `
+                  <span class="px-2.5 py-1 rounded-full bg-[#FFF6EE] text-[#B86A45] text-[11px] font-medium border border-[#F2E0D0]">
+                    ${escapeHtml(r.age)}
+                  </span>
+                ` : ""}
+              </div>
+
+              <p class="text-sm text-[#6E5F52] leading-relaxed mb-4">
+                ${escapeHtml(r.note)}
+              </p>
             </div>
 
-            <p class="text-sm text-[#6E5F52] leading-relaxed mb-4">
-              ${r.note}
-            </p>
-          </div>
-
-          <div class="space-y-2 pt-2 border-t border-[#F5EFE6]">
-            <a href="${r.postUrl}" target="_blank" rel="noopener noreferrer"
-               class="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-apricot hover-apricot text-white text-sm font-medium transition">
-              <span>前往原貼文聯繫</span>
-              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-            </a>
-            <div class="text-center">
-              <a href="${CONFIG.REPORT_FORM_URL}" target="_blank"
-                 class="text-[11px] text-[#A89888] hover:text-apricot transition underline underline-offset-2">
-                已找到家？點此回報下架
+            <div class="space-y-2 pt-2 border-t border-[#F5EFE6]">
+              <a href="${escapeHtml(r.postUrl)}" target="_blank" rel="noopener noreferrer"
+                 class="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-apricot hover-apricot text-white text-sm font-medium transition">
+                <span>前往原貼文聯繫</span>
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
               </a>
+              <div class="text-center">
+                <a href="${CONFIG.REPORT_FORM_URL}" target="_blank" rel="noopener noreferrer"
+                   class="text-[11px] text-[#A89888] hover:text-apricot transition underline underline-offset-2">
+                  已找到家？點此回報下架
+                </a>
+              </div>
             </div>
-          </div>
-        </article>
-      `).join("");
+          </article>
+        `;
+      }).join("");
 
       lucide.createIcons();
     }
